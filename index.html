@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Chess</title>
+<meta name="description" content="Mini Chess auf einem 5x5-Brett – spiele gegen den Computer oder zu zweit.">
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --fg: #25221d;
+    --muted: #6b655a;
+    --panel: #ffffff;
+    --border: #d9d3c5;
+    --light: #eadfc4;
+    --dark: #a57c52;
+    --sel: #f6e05e;
+    --target: rgba(40, 140, 70, 0.55);
+    --last: rgba(255, 215, 0, 0.35);
+    --check: #e04848;
+    --accent: #2f6f4f;
+    --accent-fg: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1a17;
+      --fg: #ece7dc;
+      --muted: #a39b8b;
+      --panel: #26231f;
+      --border: #3a362f;
+      --light: #cdbd96;
+      --dark: #7d5c3a;
+      --accent: #3f9a6e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+  }
+  main { width: 100%; max-width: 560px; }
+  h1 { margin: 4px 0 2px; font-size: 1.6rem; }
+  .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.92rem; }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  label { display: flex; flex-direction: column; font-size: 0.78rem; color: var(--muted); gap: 3px; }
+  select, button.btn {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--fg);
+  }
+  .actions { display: flex; gap: 8px; margin-bottom: 12px; }
+  button.btn { cursor: pointer; flex: 1; }
+  button.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  button.btn:disabled { opacity: 0.45; cursor: default; }
+  #status {
+    min-height: 2.6em;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .boardwrap { display: grid; grid-template-columns: 1.4em 1fr; grid-template-rows: 1fr 1.4em; }
+  .ranks, .files { display: grid; color: var(--muted); font-size: 0.8rem; }
+  .ranks { grid-template-rows: repeat(5, 1fr); align-items: center; justify-items: start; }
+  .files { grid-column: 2; grid-template-columns: repeat(5, 1fr); justify-items: center; align-items: center; }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    aspect-ratio: 1 / 1;
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    user-select: none;
+  }
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    font-size: clamp(34px, 11vw, 64px);
+    line-height: 1;
+    font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", system-ui, sans-serif;
+  }
+  .sq.l { background: var(--light); }
+  .sq.d { background: var(--dark); }
+  .sq.last::before { content: ""; position: absolute; inset: 0; background: var(--last); }
+  .sq.sel { background: var(--sel); }
+  .sq.check { background: radial-gradient(circle, var(--check) 0%, var(--check) 35%, transparent 78%), var(--light); }
+  .sq.check.d { background: radial-gradient(circle, var(--check) 0%, var(--check) 35%, transparent 78%), var(--dark); }
+  .sq.target::after {
+    content: "";
+    position: absolute;
+    width: 26%;
+    height: 26%;
+    border-radius: 50%;
+    background: var(--target);
+  }
+  .sq.target.cap::after {
+    width: 86%;
+    height: 86%;
+    background: transparent;
+    border: 4px solid var(--target);
+  }
+  .piece { position: relative; z-index: 1; }
+  .piece.w { color: #fff; -webkit-text-stroke: 1.5px #1a1713; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
+  .piece.b { color: #1a1713; -webkit-text-stroke: 1px #000; }
+  details { margin-top: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  summary { cursor: pointer; font-weight: 600; }
+  #moves { margin: 8px 0 0; padding-left: 1.4em; font-variant-numeric: tabular-nums; line-height: 1.6; }
+  .rules { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+  footer { margin: 18px 0 6px; text-align: center; color: var(--muted); font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>♞ Mini Chess</h1>
+  <p class="sub">Schach auf 5×5 Feldern – schnell, taktisch, kompakt.</p>
+
+  <div class="controls">
+    <label>Gegner
+      <select id="opponent">
+        <option value="1">Computer – leicht</option>
+        <option value="2" selected>Computer – mittel</option>
+        <option value="3">Computer – schwer</option>
+        <option value="0">Zwei Spieler (ein Gerät)</option>
+      </select>
+    </label>
+    <label>Deine Farbe
+      <select id="side">
+        <option value="w" selected>Weiß</option>
+        <option value="b">Schwarz</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" id="newgame">Neues Spiel</button>
+    <button class="btn" id="undo">Zug zurück</button>
+  </div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <div class="boardwrap">
+    <div class="ranks" id="ranks"></div>
+    <div id="board" role="grid" aria-label="Schachbrett"></div>
+    <div></div>
+    <div class="files" id="files"></div>
+  </div>
+
+  <details>
+    <summary>Zugliste</summary>
+    <ol id="moves"></ol>
+  </details>
+
+  <details>
+    <summary>Regeln</summary>
+    <p class="rules">
+      Gespielt wird auf einem 5×5-Brett mit der Aufstellung Turm, Springer, Läufer, Dame, König.
+      Alle Figuren ziehen wie im normalen Schach. Es gibt keine Rochade, keinen Doppelschritt für Bauern
+      und kein en passant. Ein Bauer, der die letzte Reihe erreicht, wird automatisch zur Dame.
+      Remis gibt es bei Patt, dreifacher Stellungswiederholung, zu wenig Material
+      oder nach 50 Zügen ohne Bauernzug und ohne Schlagen.
+    </p>
+  </details>
+
+  <footer>Läuft komplett im Browser – kein Server, keine Anmeldung.</footer>
+</main>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  const E = window.MiniChess;
+  const N = E.N;
+  const FILES = 'abcde';
+  const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟\uFE0E' };
+  const LETTER = { k: 'K', q: 'D', r: 'T', b: 'L', n: 'S', p: '' };
+
+  const $ = (id) => document.getElementById(id);
+  const boardEl = $('board');
+  const statusEl = $('status');
+  const movesEl = $('moves');
+
+  let st;            // aktueller Zustand
+  let hist;          // Verlauf für "Zug zurück"
+  let selected = null;
+  let thinking = false;
+  let aiTimer = null;
+
+  const level = () => parseInt($('opponent').value, 10);
+  const humanColor = () => (level() === 0 ? null : $('side').value);
+  const aiColor = () => (level() === 0 ? null : E.opponent($('side').value));
+  const flipped = () => level() !== 0 && $('side').value === 'b';
+
+  function newGame() {
+    clearTimeout(aiTimer);
+    thinking = false;
+    const board = E.initialBoard();
+    st = {
+      board, turn: 'w', halfmove: 0, over: null, last: null,
+      moves: [], seen: { [E.positionKey(board, 'w')]: 1 }
+    };
+    hist = [];
+    selected = null;
+    $('side').disabled = level() === 0;
+    render();
+    maybeAI();
+  }
+
+  function sqName(r, c) { return FILES[c] + (N - r); }
+
+  function snapshot() {
+    return JSON.parse(JSON.stringify(st));
+  }
+
+  function play(m) {
+    hist.push(snapshot());
+    const piece = st.board[m.fr][m.fc];
+    const cap = !!st.board[m.tr][m.tc];
+    const promo = E.isPromotion(st.board, m);
+    const nb = E.applyMove(st.board, m);
+    const next = E.opponent(st.turn);
+    st.halfmove = (piece[1] === 'p' || cap) ? 0 : st.halfmove + 1;
+    st.board = nb;
+    st.last = m;
+    const key = E.positionKey(nb, next);
+    st.seen[key] = (st.seen[key] || 0) + 1;
+
+    const legal = E.legalMoves(nb, next);
+    const check = E.inCheck(nb, next);
+    let text = LETTER[piece[1]] + sqName(m.fr, m.fc) + (cap ? 'x' : '–') + sqName(m.tr, m.tc);
+    if (promo) text += '=D';
+    if (check) text += legal.length ? '+' : '#';
+    st.moves.push(text);
+    st.turn = next;
+
+    if (!legal.length) {
+      st.over = check
+        ? { type: 'mate', winner: E.opponent(next) }
+        : { type: 'draw', why: 'Patt' };
+    } else if (st.seen[key] >= 3) {
+      st.over = { type: 'draw', why: 'dreifache Stellungswiederholung' };
+    } else if (E.insufficientMaterial(nb)) {
+      st.over = { type: 'draw', why: 'zu wenig Material' };
+    } else if (st.halfmove >= 100) {
+      st.over = { type: 'draw', why: '50-Züge-Regel' };
+    }
+  }
+
+  function onSquare(r, c) {
+    if (st.over || thinking) return;
+    if (level() !== 0 && st.turn !== humanColor()) return;
+    const p = st.board[r][c];
+    if (selected) {
+      const mv = E.legalMoves(st.board, st.turn)
+        .find((m) => m.fr === selected.r && m.fc === selected.c && m.tr === r && m.tc === c);
+      if (mv) {
+        selected = null;
+        play(mv);
+        render();
+        maybeAI();
+        return;
+      }
+    }
+    if (p && p[0] === st.turn) {
+      selected = (selected && selected.r === r && selected.c === c) ? null : { r, c };
+    } else {
+      selected = null;
+    }
+    render();
+  }
+
+  function maybeAI() {
+    if (st.over || level() === 0 || st.turn !== aiColor()) return;
+    thinking = true;
+    render();
+    aiTimer = setTimeout(() => {
+      const m = E.chooseMove(st.board, st.turn, level());
+      thinking = false;
+      if (m) play(m);
+      render();
+    }, 350);
+  }
+
+  function undo() {
+    if (!hist.length || thinking) return;
+    clearTimeout(aiTimer);
+    // Gegen den Computer: eigenen Zug und Antwort zurücknehmen
+    let steps = level() === 0 ? 1 : 2;
+    if (level() !== 0 && st.turn !== humanColor()) steps = 1;
+    while (steps-- > 0 && hist.length) st = hist.pop();
+    selected = null;
+    render();
+    maybeAI();
+  }
+
+  function statusText() {
+    if (st.over) {
+      if (st.over.type === 'mate') {
+        const w = st.over.winner === 'w' ? 'Weiß' : 'Schwarz';
+        if (level() === 0) return `Schachmatt – ${w} gewinnt.`;
+        return st.over.winner === humanColor() ? `Schachmatt – du hast gewonnen! 🎉` : 'Schachmatt – der Computer gewinnt.';
+      }
+      return `Remis (${st.over.why}).`;
+    }
+    const who = st.turn === 'w' ? 'Weiß' : 'Schwarz';
+    const chk = E.inCheck(st.board, st.turn) ? ' – Schach!' : '';
+    if (thinking) return 'Computer denkt …';
+    if (level() === 0) return `${who} ist am Zug${chk}`;
+    return `Du bist am Zug${chk}`;
+  }
+
+  function render() {
+    const flip = flipped();
+    boardEl.innerHTML = '';
+    const targets = selected
+      ? E.legalMoves(st.board, st.turn).filter((m) => m.fr === selected.r && m.fc === selected.c)
+      : [];
+    let checkSq = null;
+    if (E.inCheck(st.board, st.turn)) {
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        if (st.board[r][c] === st.turn + 'k') checkSq = { r, c };
+      }
+    }
+    for (let i = 0; i < N; i++) {
+      for (let j = 0; j < N; j++) {
+        const r = flip ? N - 1 - i : i;
+        const c = flip ? N - 1 - j : j;
+        const p = st.board[r][c];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sq ' + ((r + c) % 2 === 0 ? 'l' : 'd');
+        if (st.last && ((st.last.fr === r && st.last.fc === c) || (st.last.tr === r && st.last.tc === c))) btn.classList.add('last');
+        if (selected && selected.r === r && selected.c === c) btn.classList.add('sel');
+        if (checkSq && checkSq.r === r && checkSq.c === c) btn.classList.add('check');
+        const t = targets.find((m) => m.tr === r && m.tc === c);
+        if (t) { btn.classList.add('target'); if (p) btn.classList.add('cap'); }
+        btn.setAttribute('aria-label', sqName(r, c) + (p ? ' ' + p : ''));
+        if (p) {
+          const span = document.createElement('span');
+          span.className = 'piece ' + p[0];
+          span.textContent = GLYPH[p[1]];
+          btn.appendChild(span);
+        }
+        btn.addEventListener('click', () => onSquare(r, c));
+        boardEl.appendChild(btn);
+      }
+    }
+    $('ranks').innerHTML = '';
+    $('files').innerHTML = '';
+    for (let i = 0; i < N; i++) {
+      const rr = document.createElement('div');
+      rr.textContent = flip ? i + 1 : N - i;
+      $('ranks').appendChild(rr);
+      const ff = document.createElement('div');
+      ff.textContent = FILES[flip ? N - 1 - i : i];
+      $('files').appendChild(ff);
+    }
+    statusEl.textContent = statusText();
+    movesEl.innerHTML = '';
+    for (let i = 0; i < st.moves.length; i += 2) {
+      const li = document.createElement('li');
+      li.textContent = st.moves[i] + (st.moves[i + 1] ? '   ' + st.moves[i + 1] : '');
+      movesEl.appendChild(li);
+    }
+    $('undo').disabled = !hist.length || thinking;
+  }
+
+  $('newgame').addEventListener('click', newGame);
+  $('undo').addEventListener('click', undo);
+  $('opponent').addEventListener('change', newGame);
+  $('side').addEventListener('change', newGame);
+  newGame();
+})();
+</script>
+</body>
+</html>
