@@ -95,6 +95,19 @@
     font-weight: 600;
     margin-bottom: 8px;
   }
+  .result {
+    text-align: center;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    background: var(--panel);
+  }
+  .result.win { border-color: var(--accent); }
+  .result.loss { border-color: var(--error); }
+  .result .t { font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+  .result .en { color: var(--muted); font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; }
+  .result .s { margin-top: 4px; font-weight: 600; }
   .boardwrap { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); grid-template-rows: auto 1.4em; }
   .ranks, .files { display: grid; color: var(--muted); font-size: 0.8rem; }
   .ranks { grid-template-rows: repeat(5, minmax(0, 1fr)); align-items: center; justify-items: start; }
@@ -207,6 +220,12 @@
   </div>
 
   <div id="status" role="status" aria-live="polite"></div>
+
+  <div class="result" id="result" hidden>
+    <div class="t" id="resultTitle"></div>
+    <div class="en" id="resultEn"></div>
+    <div class="s" id="resultSub"></div>
+  </div>
 
   <div class="boardwrap">
     <div class="ranks" id="ranks"></div>
@@ -604,7 +623,40 @@
     return `Du bist am Zug${chk}`;
   }
 
+  // Ergebnisfeld am Spielende: Schachmatt / Patt / Remis / Aufgabe
+  function resultInfo() {
+    const o = st.over;
+    if (!o) return null;
+    const mine = humanColor();   // null bei "Zwei Spieler an einem Gerät"
+    const outcome = (winner) => {
+      if (!mine) return { tone: '', sub: colorName(winner) + ' gewinnt' };
+      return winner === mine
+        ? { tone: 'win', sub: 'Du hast gewonnen 🎉' }
+        : { tone: 'loss', sub: vsAI() ? 'Der Computer gewinnt' : 'Du hast verloren' };
+    };
+    if (o.type === 'mate') return Object.assign({ title: 'Schachmatt', en: 'Checkmate' }, outcome(o.winner));
+    if (o.type === 'resign') {
+      const r = outcome(o.winner);
+      if (mine) r.sub = o.winner === mine ? 'Dein Gegner hat aufgegeben' : 'Du hast aufgegeben';
+      return Object.assign({ title: 'Aufgabe', en: 'Resignation' }, r);
+    }
+    if (o.why === 'Patt') return { title: 'Patt', en: 'Stalemate', tone: '', sub: 'Remis – unentschieden' };
+    return { title: 'Remis', en: 'Draw', tone: '', sub: o.why || 'Unentschieden' };
+  }
+
+  function renderResult() {
+    const info = resultInfo();
+    const box = $('result');
+    box.hidden = !info;
+    box.className = 'result' + (info && info.tone ? ' ' + info.tone : '');
+    if (!info) return;
+    $('resultTitle').textContent = info.title;
+    $('resultEn').textContent = info.en;
+    $('resultSub').textContent = info.sub;
+  }
+
   function render() {
+    renderResult();
     const flip = flipped();
     boardEl.innerHTML = '';
     const targets = (selected && canMoveNow())
@@ -650,7 +702,7 @@
       ff.textContent = FILES[flip ? N - 1 - i : i];
       $('files').appendChild(ff);
     }
-    statusEl.textContent = statusText();
+    statusEl.textContent = st.over ? 'Spiel beendet.' : statusText();
     movesEl.innerHTML = '';
     for (let i = 0; i < st.moves.length; i += 2) {
       const li = document.createElement('li');
