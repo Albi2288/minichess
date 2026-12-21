@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini Chess</title>
-<meta name="description" content="Mini Chess auf einem 5x5-Brett – spiele gegen den Computer oder zu zweit.">
+<meta name="description" content="Mini Chess auf einem 5x5-Brett – spiele gegen den Computer, zu zweit an einem Gerät oder online mit einem Raumcode.">
 <style>
   :root {
     --bg: #f4f1ea;
@@ -20,6 +20,7 @@
     --check: #e04848;
     --accent: #2f6f4f;
     --accent-fg: #ffffff;
+    --error: #b3261e;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -31,9 +32,11 @@
       --light: #cdbd96;
       --dark: #7d5c3a;
       --accent: #3f9a6e;
+      --error: #f2a09b;
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; }
   body {
     background: var(--bg);
@@ -54,7 +57,7 @@
     margin-bottom: 12px;
   }
   label { display: flex; flex-direction: column; font-size: 0.78rem; color: var(--muted); gap: 3px; }
-  select, button.btn {
+  select, input, button.btn {
     font: inherit;
     font-size: 0.95rem;
     padding: 8px 10px;
@@ -67,6 +70,24 @@
   button.btn { cursor: pointer; flex: 1; }
   button.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
   button.btn:disabled { opacity: 0.45; cursor: default; }
+  .online {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row + .row { margin-top: 8px; }
+  .row input { flex: 1; min-width: 7em; text-transform: uppercase; letter-spacing: 0.15em; }
+  .code {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    font-variant-numeric: tabular-nums;
+  }
+  #onlineMsg { margin-top: 8px; font-size: 0.88rem; color: var(--muted); min-height: 1.2em; }
+  #onlineMsg.err { color: var(--error); }
   #status {
     min-height: 2.6em;
     display: flex;
@@ -74,13 +95,15 @@
     font-weight: 600;
     margin-bottom: 8px;
   }
-  .boardwrap { display: grid; grid-template-columns: 1.4em 1fr; grid-template-rows: 1fr 1.4em; }
+  .boardwrap { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); grid-template-rows: auto 1.4em; }
   .ranks, .files { display: grid; color: var(--muted); font-size: 0.8rem; }
-  .ranks { grid-template-rows: repeat(5, 1fr); align-items: center; justify-items: start; }
-  .files { grid-column: 2; grid-template-columns: repeat(5, 1fr); justify-items: center; align-items: center; }
+  .ranks { grid-template-rows: repeat(5, minmax(0, 1fr)); align-items: center; justify-items: start; }
+  .files { grid-column: 2; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; align-items: center; }
+  /* minmax(0, 1fr): alle Reihen/Spalten exakt gleich groß, egal ob ein Feld leer ist oder eine Figur trägt */
   #board {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: repeat(5, minmax(0, 1fr));
     aspect-ratio: 1 / 1;
     border: 2px solid var(--border);
     border-radius: 6px;
@@ -95,6 +118,9 @@
     border: 0;
     padding: 0;
     margin: 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
     cursor: pointer;
     font-size: clamp(34px, 11vw, 64px);
     line-height: 1;
@@ -142,6 +168,7 @@
         <option value="2" selected>Computer – mittel</option>
         <option value="3">Computer – schwer</option>
         <option value="0">Zwei Spieler (ein Gerät)</option>
+        <option value="online">Online (Mehrspieler)</option>
       </select>
     </label>
     <label>Deine Farbe
@@ -152,9 +179,31 @@
     </label>
   </div>
 
+  <section class="online" id="online" hidden>
+    <div id="lobby">
+      <div class="row">
+        <button class="btn primary" id="createBtn" type="button">Spiel erstellen</button>
+      </div>
+      <div class="row">
+        <input id="codeInput" maxlength="5" placeholder="Code eingeben" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Raumcode">
+        <button class="btn" id="joinBtn" type="button" style="flex:0 0 auto">Beitreten</button>
+      </div>
+    </div>
+    <div id="roomInfo" hidden>
+      <div class="row">
+        <span>Raumcode:</span> <span class="code" id="roomCode"></span>
+      </div>
+      <div class="row">
+        <button class="btn" id="copyBtn" type="button">Link kopieren</button>
+        <button class="btn" id="resignBtn" type="button">Aufgeben</button>
+      </div>
+    </div>
+    <div id="onlineMsg" role="status" aria-live="polite"></div>
+  </section>
+
   <div class="actions">
-    <button class="btn primary" id="newgame">Neues Spiel</button>
-    <button class="btn" id="undo">Zug zurück</button>
+    <button class="btn primary" id="newgame" type="button">Neues Spiel</button>
+    <button class="btn" id="undo" type="button">Zug zurück</button>
   </div>
 
   <div id="status" role="status" aria-live="polite"></div>
@@ -180,11 +229,18 @@
       Remis gibt es bei Patt, dreifacher Stellungswiederholung, zu wenig Material
       oder nach 50 Zügen ohne Bauernzug und ohne Schlagen.
     </p>
+    <p class="rules">
+      <strong>Online spielen:</strong> Wähle „Online“, erstelle ein Spiel und schicke deinem Mitspieler
+      den Code oder den Link. Wer den Code eingibt, tritt dem Spiel bei. Spiele werden nach 7 Tagen
+      ohne Aktivität gelöscht.
+    </p>
   </details>
 
-  <footer>Läuft komplett im Browser – kein Server, keine Anmeldung.</footer>
+  <footer>Läuft komplett im Browser. Online-Spiele laufen über Supabase, ohne Anmeldung.</footer>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <script src="engine.js"></script>
 <script>
 (function () {
@@ -194,6 +250,12 @@
   const FILES = 'abcde';
   const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟\uFE0E' };
   const LETTER = { k: 'K', q: 'D', r: 'T', b: 'L', n: 'S', p: '' };
+  const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
+
+  const CFG = window.MINICHESS_CONFIG || {};
+  const sb = (window.supabase && CFG.url && CFG.key)
+    ? window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: false } })
+    : null;
 
   const $ = (id) => document.getElementById(id);
   const boardEl = $('board');
@@ -201,36 +263,54 @@
   const movesEl = $('moves');
 
   let st;            // aktueller Zustand
-  let hist;          // Verlauf für "Zug zurück"
+  let hist;          // Verlauf für "Zug zurück" (nur offline)
   let selected = null;
   let thinking = false;
   let aiTimer = null;
+  let online = null; // { code, token, color, status, sending, updatedAt, channel, poll }
 
-  const level = () => parseInt($('opponent').value, 10);
-  const humanColor = () => (level() === 0 ? null : $('side').value);
-  const aiColor = () => (level() === 0 ? null : E.opponent($('side').value));
-  const flipped = () => level() !== 0 && $('side').value === 'b';
+  const isOnline = () => $('opponent').value === 'online';
+  const level = () => (isOnline() ? -1 : parseInt($('opponent').value, 10));
+  const vsAI = () => level() > 0;
+  const humanColor = () => (vsAI() ? $('side').value : (isOnline() && online ? online.color : null));
+  const aiColor = () => (vsAI() ? E.opponent($('side').value) : null);
+  const flipped = () => (vsAI() ? $('side').value === 'b' : (isOnline() && online ? online.color === 'b' : false));
+
+  /* ---------- lokaler Spielzustand ---------- */
+
+  function freshState() {
+    const board = E.initialBoard();
+    return {
+      board, turn: 'w', halfmove: 0, over: null, last: null,
+      moves: [], seen: { [E.positionKey(board, 'w')]: 1 }
+    };
+  }
 
   function newGame() {
     clearTimeout(aiTimer);
     thinking = false;
-    const board = E.initialBoard();
-    st = {
-      board, turn: 'w', halfmove: 0, over: null, last: null,
-      moves: [], seen: { [E.positionKey(board, 'w')]: 1 }
-    };
+    if (online) leaveRoom();
+    st = freshState();
     hist = [];
     selected = null;
-    $('side').disabled = level() === 0;
+    setOnlineMsg('');
+    updateControls();
     render();
     maybeAI();
   }
 
+  function updateControls() {
+    $('online').hidden = !isOnline();
+    $('lobby').hidden = !!online;
+    $('roomInfo').hidden = !online;
+    $('side').disabled = !!online || level() === 0;
+    $('undo').hidden = isOnline();
+    $('resignBtn').disabled = !online || online.status !== 'active';
+  }
+
   function sqName(r, c) { return FILES[c] + (N - r); }
 
-  function snapshot() {
-    return JSON.parse(JSON.stringify(st));
-  }
+  function snapshot() { return JSON.parse(JSON.stringify(st)); }
 
   function play(m) {
     hist.push(snapshot());
@@ -266,9 +346,17 @@
     }
   }
 
+  function canMoveNow() {
+    if (!st || st.over || thinking) return false;
+    if (isOnline()) {
+      return !!online && online.status === 'active' && !online.sending && st.turn === online.color;
+    }
+    if (vsAI()) return st.turn === humanColor();
+    return true;
+  }
+
   function onSquare(r, c) {
-    if (st.over || thinking) return;
-    if (level() !== 0 && st.turn !== humanColor()) return;
+    if (!canMoveNow()) return;
     const p = st.board[r][c];
     if (selected) {
       const mv = E.legalMoves(st.board, st.turn)
@@ -277,7 +365,7 @@
         selected = null;
         play(mv);
         render();
-        maybeAI();
+        if (isOnline()) sendMove(mv); else maybeAI();
         return;
       }
     }
@@ -290,7 +378,7 @@
   }
 
   function maybeAI() {
-    if (st.over || level() === 0 || st.turn !== aiColor()) return;
+    if (st.over || !vsAI() || st.turn !== aiColor()) return;
     thinking = true;
     render();
     aiTimer = setTimeout(() => {
@@ -302,37 +390,224 @@
   }
 
   function undo() {
-    if (!hist.length || thinking) return;
+    if (!hist.length || thinking || isOnline()) return;
     clearTimeout(aiTimer);
-    // Gegen den Computer: eigenen Zug und Antwort zurücknehmen
-    let steps = level() === 0 ? 1 : 2;
-    if (level() !== 0 && st.turn !== humanColor()) steps = 1;
+    let steps = vsAI() ? 2 : 1;
+    if (vsAI() && st.turn !== humanColor()) steps = 1;
     while (steps-- > 0 && hist.length) st = hist.pop();
     selected = null;
     render();
     maybeAI();
   }
 
-  function statusText() {
-    if (st.over) {
-      if (st.over.type === 'mate') {
-        const w = st.over.winner === 'w' ? 'Weiß' : 'Schwarz';
-        if (level() === 0) return `Schachmatt – ${w} gewinnt.`;
-        return st.over.winner === humanColor() ? `Schachmatt – du hast gewonnen! 🎉` : 'Schachmatt – der Computer gewinnt.';
-      }
-      return `Remis (${st.over.why}).`;
+  /* ---------- Online-Modus (Supabase) ---------- */
+
+  function setOnlineMsg(text, isError) {
+    const el = $('onlineMsg');
+    el.textContent = text || '';
+    el.classList.toggle('err', !!isError);
+  }
+
+  function sessionKey(code) { return 'minichess.session.' + code; }
+  function saveSession(code, data) {
+    try { localStorage.setItem(sessionKey(code), JSON.stringify({ token: data.token, color: data.color })); } catch (e) { /* ignorieren */ }
+  }
+  function loadSession(code) {
+    try { return JSON.parse(localStorage.getItem(sessionKey(code))); } catch (e) { return null; }
+  }
+  function setUrlRoom(code) {
+    try {
+      const url = new URL(location.href);
+      if (code) url.searchParams.set('room', code); else url.searchParams.delete('room');
+      history.replaceState(null, '', url.toString());
+    } catch (e) { /* ignorieren */ }
+  }
+
+  function requireClient() {
+    if (sb) return true;
+    setOnlineMsg('Der Online-Modus ist gerade nicht verfügbar (Supabase konnte nicht geladen werden).', true);
+    return false;
+  }
+
+  async function createRoom() {
+    if (!requireClient() || online) return;
+    setOnlineMsg('Erstelle Spiel …');
+    const { data, error } = await sb.rpc('create_game', { p_color: $('side').value });
+    if (error) { setOnlineMsg('Spiel konnte nicht erstellt werden: ' + error.message, true); return; }
+    saveSession(data.code, data);
+    connect(data.code, data.token, data.color);
+  }
+
+  async function joinRoom(rawCode) {
+    if (!requireClient() || online) return;
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!CODE_RE.test(code)) { setOnlineMsg('Bitte einen gültigen 5-stelligen Code eingeben.', true); return; }
+    const saved = loadSession(code);
+    if (saved && saved.token && saved.color) { connect(code, saved.token, saved.color); return; }
+    setOnlineMsg('Trete Spiel bei …');
+    const { data, error } = await sb.rpc('join_game', { p_code: code });
+    if (error) { setOnlineMsg(error.message, true); return; }
+    saveSession(code, data);
+    connect(data.code, data.token, data.color);
+  }
+
+  function connect(code, token, color) {
+    online = { code, token, color, status: 'waiting', sending: false, updatedAt: null, channel: null, poll: null };
+    $('roomCode').textContent = code;
+    $('side').value = color;
+    setUrlRoom(code);
+    setOnlineMsg('');
+    updateControls();
+
+    online.channel = sb.channel('minichess-' + code)
+      .on('postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'games', filter: 'code=eq.' + code },
+        (payload) => applyRemote(payload.new))
+      .subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
+
+    // Sicherheitsnetz, falls die Echtzeit-Verbindung ausfällt
+    online.poll = setInterval(refresh, 3000);
+    refresh();
+  }
+
+  function leaveRoom() {
+    if (!online) return;
+    clearInterval(online.poll);
+    if (online.channel) sb.removeChannel(online.channel);
+    online = null;
+    setUrlRoom(null);
+    updateControls();
+  }
+
+  async function refresh() {
+    if (!online || online.sending) return;
+    const code = online.code;
+    const { data, error } = await sb.from('games').select('*').eq('code', code).maybeSingle();
+    if (!online || online.code !== code) return;
+    if (error) { setOnlineMsg('Verbindungsproblem: ' + error.message, true); return; }
+    if (!data) {
+      setOnlineMsg('Dieses Spiel gibt es nicht mehr.', true);
+      leaveRoom();
+      st = freshState();
+      render();
+      return;
     }
-    const who = st.turn === 'w' ? 'Weiß' : 'Schwarz';
+    applyRemote(data);
+  }
+
+  function applyRemote(row) {
+    if (!online || !row || online.sending) return;
+    if (row.updated_at === online.updatedAt) return;
+    online.updatedAt = row.updated_at;
+    online.status = row.status;
+    const lm = row.last_move;
+    st = {
+      board: row.board,
+      turn: row.turn,
+      halfmove: row.halfmove,
+      over: null,
+      last: lm ? { fr: lm.fr, fc: lm.fc, tr: lm.tr, tc: lm.tc } : null,
+      moves: row.moves || [],
+      seen: row.positions || {}
+    };
+    if (row.status === 'finished') {
+      if (row.result === 'draw') st.over = { type: 'draw', why: row.result_reason || 'Remis' };
+      else if (row.result_reason === 'Aufgabe') st.over = { type: 'resign', winner: row.result };
+      else st.over = { type: 'mate', winner: row.result };
+      clearInterval(online.poll);
+    }
+    selected = null;
+    updateControls();
+    render();
+  }
+
+  async function sendMove(m) {
+    online.sending = true;
+    setOnlineMsg('');
+    const over = st.over;
+    let status = 'active', result = null, reason = null;
+    if (over) {
+      status = 'finished';
+      if (over.type === 'mate') { result = over.winner; reason = 'Matt'; }
+      else { result = 'draw'; reason = over.why; }
+    }
+    const { error } = await sb.rpc('make_move', {
+      p_code: online.code,
+      p_token: online.token,
+      p_board: st.board,
+      p_fr: m.fr, p_fc: m.fc, p_tr: m.tr, p_tc: m.tc,
+      p_text: st.moves[st.moves.length - 1],
+      p_status: status,
+      p_result: result,
+      p_reason: reason,
+      p_halfmove: st.halfmove,
+      p_positions: st.seen
+    });
+    if (!online) return;
+    online.sending = false;
+    if (error) setOnlineMsg('Zug wurde abgelehnt: ' + error.message, true);
+    online.updatedAt = null;   // Serverstand in jedem Fall neu laden
+    await refresh();
+  }
+
+  async function resign() {
+    if (!online || online.status !== 'active') return;
+    if (!window.confirm('Willst du wirklich aufgeben?')) return;
+    const { error } = await sb.rpc('resign_game', { p_code: online.code, p_token: online.token });
+    if (error) { setOnlineMsg('Aufgeben fehlgeschlagen: ' + error.message, true); return; }
+    online.updatedAt = null;
+    await refresh();
+  }
+
+  async function copyLink() {
+    if (!online) return;
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('room', online.code);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setOnlineMsg('Link kopiert – schick ihn deinem Mitspieler.');
+    } catch (e) {
+      setOnlineMsg('Kopieren nicht möglich. Gib deinem Mitspieler einfach den Code ' + online.code + '.');
+    }
+  }
+
+  /* ---------- Anzeige ---------- */
+
+  function colorName(c) { return c === 'w' ? 'Weiß' : 'Schwarz'; }
+
+  function statusText() {
+    if (isOnline() && !online) return 'Erstelle ein Spiel oder tritt mit einem Code bei.';
+    if (st.over) {
+      const o = st.over;
+      if (o.type === 'draw') return `Remis (${o.why}).`;
+      const mine = humanColor();
+      if (o.type === 'resign') {
+        if (!mine) return `Aufgabe – ${colorName(o.winner)} gewinnt.`;
+        return o.winner === mine ? 'Dein Gegner hat aufgegeben – du hast gewonnen! 🎉' : 'Du hast aufgegeben.';
+      }
+      if (level() === 0) return `Schachmatt – ${colorName(o.winner)} gewinnt.`;
+      if (isOnline()) return o.winner === mine ? 'Schachmatt – du hast gewonnen! 🎉' : 'Schachmatt – du hast verloren.';
+      return o.winner === mine ? 'Schachmatt – du hast gewonnen! 🎉' : 'Schachmatt – der Computer gewinnt.';
+    }
     const chk = E.inCheck(st.board, st.turn) ? ' – Schach!' : '';
+    if (isOnline()) {
+      if (online.status === 'waiting') return `Warte auf Mitspieler … Du spielst ${colorName(online.color)}.`;
+      if (online.sending) return 'Zug wird gesendet …';
+      return st.turn === online.color
+        ? `Du bist am Zug (${colorName(online.color)})${chk}`
+        : `Dein Gegner ist am Zug${chk}`;
+    }
     if (thinking) return 'Computer denkt …';
-    if (level() === 0) return `${who} ist am Zug${chk}`;
+    if (level() === 0) return `${colorName(st.turn)} ist am Zug${chk}`;
     return `Du bist am Zug${chk}`;
   }
 
   function render() {
     const flip = flipped();
     boardEl.innerHTML = '';
-    const targets = selected
+    const targets = (selected && canMoveNow())
       ? E.legalMoves(st.board, st.turn).filter((m) => m.fr === selected.r && m.fc === selected.c)
       : [];
     let checkSq = null;
@@ -383,13 +658,33 @@
       movesEl.appendChild(li);
     }
     $('undo').disabled = !hist.length || thinking;
+    $('resignBtn').disabled = !online || online.status !== 'active';
   }
 
-  $('newgame').addEventListener('click', newGame);
+  /* ---------- Ereignisse ---------- */
+
+  $('newgame').addEventListener('click', () => {
+    if (online && online.status === 'active' && !window.confirm('Das laufende Online-Spiel verlassen?')) return;
+    newGame();
+  });
   $('undo').addEventListener('click', undo);
   $('opponent').addEventListener('change', newGame);
-  $('side').addEventListener('change', newGame);
-  newGame();
+  $('side').addEventListener('change', () => { if (!isOnline()) newGame(); });
+  $('createBtn').addEventListener('click', createRoom);
+  $('joinBtn').addEventListener('click', () => joinRoom($('codeInput').value));
+  $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom($('codeInput').value); });
+  $('copyBtn').addEventListener('click', copyLink);
+  $('resignBtn').addEventListener('click', resign);
+
+  // Start; ein Link mit ?room=CODE führt direkt in ein Online-Spiel
+  const startRoom = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase();
+  if (CODE_RE.test(startRoom)) {
+    $('opponent').value = 'online';
+    newGame();
+    joinRoom(startRoom);
+  } else {
+    newGame();
+  }
 })();
 </script>
 </body>
