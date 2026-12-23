@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mini Chess</title>
-<meta name="description" content="Mini Chess auf einem 5x5-Brett – spiele gegen den Computer, zu zweit an einem Gerät oder online mit einem Raumcode.">
+<title>Mini Chess · Schach-Varianten</title>
+<meta name="description" content="Mini Chess, normales Schach und viele lustige Schach-Varianten – gegen den Computer, zu zweit an einem Gerät oder online mit Raumcode.">
 <style>
   :root {
     --bg: #f4f1ea;
@@ -47,7 +47,7 @@
     justify-content: center;
     padding: 16px;
   }
-  main { width: 100%; max-width: 560px; }
+  main { width: 100%; max-width: 640px; }
   h1 { margin: 4px 0 2px; font-size: 1.6rem; }
   .sub { margin: 0 0 14px; color: var(--muted); font-size: 0.92rem; }
   .controls {
@@ -56,6 +56,7 @@
     gap: 8px;
     margin-bottom: 12px;
   }
+  .controls .full { grid-column: 1 / -1; }
   label { display: flex; flex-direction: column; font-size: 0.78rem; color: var(--muted); gap: 3px; }
   select, input, button.btn {
     font: inherit;
@@ -110,19 +111,22 @@
   .result .s { margin-top: 4px; font-weight: 600; }
   .boardwrap { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); grid-template-rows: auto 1.4em; }
   .ranks, .files { display: grid; color: var(--muted); font-size: 0.8rem; }
-  .ranks { grid-template-rows: repeat(5, minmax(0, 1fr)); align-items: center; justify-items: start; }
-  .files { grid-column: 2; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; align-items: center; }
+  .ranks { grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); align-items: center; justify-items: start; }
+  .files { grid-column: 2; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); justify-items: center; align-items: center; }
   /* minmax(0, 1fr): alle Reihen/Spalten exakt gleich groß, egal ob ein Feld leer ist oder eine Figur trägt */
   #board {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    grid-template-rows: repeat(5, minmax(0, 1fr));
-    aspect-ratio: 1 / 1;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    aspect-ratio: var(--cols) / var(--rows);
+    container-type: size;
     border: 2px solid var(--border);
     border-radius: 6px;
     overflow: hidden;
     user-select: none;
+    --cols: 5; --rows: 5;
   }
+  .boardwrap { --cols: 5; --rows: 5; }
   .sq {
     position: relative;
     display: flex;
@@ -135,7 +139,8 @@
     min-height: 0;
     overflow: hidden;
     cursor: pointer;
-    font-size: clamp(34px, 11vw, 64px);
+    font-size: clamp(20px, 8vw, 56px);
+    font-size: calc(min(100cqw / var(--cols), 100cqh / var(--rows)) * 0.74);
     line-height: 1;
     font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", system-ui, sans-serif;
   }
@@ -160,6 +165,36 @@
     border: 4px solid var(--target);
   }
   .piece { position: relative; z-index: 1; }
+  .piece.x::after {
+    content: "♞\FE0E"; position: absolute; right: -0.28em; bottom: -0.12em; font-size: 0.42em;
+    -webkit-text-stroke: 0.8px #000; color: inherit;
+  }
+  .piece.w.x::after { color: #fff; -webkit-text-stroke: 1px #1a1713; }
+  .piece.b.x::after { color: #1a1713; -webkit-text-stroke: 0.8px #000; }
+  .pocket { display: flex; gap: 6px; align-items: center; min-height: 2.7rem; margin: 4px 0; flex-wrap: wrap; }
+  .pocket .lbl { font-size: 0.78rem; color: var(--muted); min-width: 4.2em; }
+  .pocket button {
+    font: inherit; font-size: 1.5rem; line-height: 1; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel); cursor: pointer; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", system-ui, sans-serif;
+    color: var(--fg);
+  }
+  .pocket button.sel { background: var(--sel); color: #1a1713; }
+  .pocket button:disabled { opacity: 0.4; cursor: default; }
+  .pocket button small { font-size: 0.7rem; margin-left: 2px; font-family: system-ui, sans-serif; }
+  .pocket .empty { color: var(--muted); font-size: 0.85rem; }
+  .vdesc { margin: -4px 0 12px; color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
+  #extra { font-size: 0.85rem; color: var(--muted); margin: -2px 0 6px; }
+  #extra:empty { display: none; }
+  #status { min-height: 1.6em; }
+  #promo {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 10;
+  }
+  #promo .box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; }
+  #promo .opts { display: flex; gap: 8px; margin-top: 8px; justify-content: center; flex-wrap: wrap; }
+  #promo button {
+    font-size: 2.2rem; line-height: 1; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--light); cursor: pointer; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", system-ui, sans-serif;
+  }
   .piece.w { color: #fff; -webkit-text-stroke: 1.5px #1a1713; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
   .piece.b { color: #1a1713; -webkit-text-stroke: 1px #000; }
   details { margin-top: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
@@ -171,10 +206,13 @@
 </head>
 <body>
 <main>
-  <h1>♞ Mini Chess</h1>
-  <p class="sub">Schach auf 5×5 Feldern – schnell, taktisch, kompakt.</p>
+  <h1>♞ Mini Chess · Schach-Varianten</h1>
+  <p class="sub">Normales Schach und 12 verrückte Varianten – gegen den Computer, zu zweit oder online.</p>
 
   <div class="controls">
+    <label class="full">Variante
+      <select id="variant"></select>
+    </label>
     <label>Gegner
       <select id="opponent">
         <option value="1">Computer – leicht</option>
@@ -188,9 +226,11 @@
       <select id="side">
         <option value="w" selected>Weiß</option>
         <option value="b">Schwarz</option>
+        <option value="random">Zufällig</option>
       </select>
     </label>
   </div>
+  <p class="vdesc" id="vdesc"></p>
 
   <section class="online" id="online" hidden>
     <div id="lobby">
@@ -220,6 +260,7 @@
   </div>
 
   <div id="status" role="status" aria-live="polite"></div>
+  <div id="extra"></div>
 
   <div class="result" id="result" hidden>
     <div class="t" id="resultTitle"></div>
@@ -227,12 +268,14 @@
     <div class="s" id="resultSub"></div>
   </div>
 
-  <div class="boardwrap">
+  <div class="pocket" id="pocketTop" hidden></div>
+  <div class="boardwrap" id="boardwrap">
     <div class="ranks" id="ranks"></div>
     <div id="board" role="grid" aria-label="Schachbrett"></div>
     <div></div>
     <div class="files" id="files"></div>
   </div>
+  <div class="pocket" id="pocketBottom" hidden></div>
 
   <details>
     <summary>Zugliste</summary>
@@ -241,22 +284,24 @@
 
   <details>
     <summary>Regeln</summary>
+    <p class="rules" id="rulesVariant"></p>
     <p class="rules">
-      Gespielt wird auf einem 5×5-Brett mit der Aufstellung Turm, Springer, Läufer, Dame, König.
-      Alle Figuren ziehen wie im normalen Schach. Es gibt keine Rochade, keinen Doppelschritt für Bauern
-      und kein en passant. Ein Bauer, der die letzte Reihe erreicht, wird automatisch zur Dame.
-      Remis gibt es bei Patt, dreifacher Stellungswiederholung, zu wenig Material
-      oder nach 50 Zügen ohne Bauernzug und ohne Schlagen.
+      Alle Varianten gelten mit den üblichen Regeln (Figurenzüge, en passant, Rochade, wo angegeben), außer wenn die
+      Variantenbeschreibung etwas anderes sagt. Remis gibt es bei Patt, dreifacher Stellungswiederholung, zu wenig Material
+      (nur in den klassischen Varianten) oder nach 50 Zügen ohne Bauernzug und ohne Schlagen.
+      Notation: K König, D Dame, T Turm, L Läufer, S Springer, A Erzbischof, Z Kanzler.
+      Bei der Rochade kannst du entweder das Zielfeld des Königs oder den eigenen Turm anklicken.
     </p>
     <p class="rules">
-      <strong>Online spielen:</strong> Wähle „Online“, erstelle ein Spiel und schicke deinem Mitspieler
-      den Code oder den Link. Wer den Code eingibt, tritt dem Spiel bei. Spiele werden nach 7 Tagen
-      ohne Aktivität gelöscht.
+      <strong>Online spielen:</strong> Wähle „Online“, erstelle ein Spiel in der gewünschten Variante und schicke deinem
+      Mitspieler den Code oder den Link. Jeder Zug wird auf dem Server geprüft. Spiele werden nach 7 Tagen ohne Aktivität gelöscht.
     </p>
   </details>
 
-  <footer>Läuft komplett im Browser. Online-Spiele laufen über Supabase, ohne Anmeldung.</footer>
+  <footer>Läuft im Browser. Online-Spiele laufen über Supabase, ohne Anmeldung.</footer>
 </main>
+
+<div id="promo" hidden><div class="box"><div>Umwandeln in:</div><div class="opts" id="promoOpts"></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
@@ -265,11 +310,9 @@
 (function () {
   'use strict';
   const E = window.MiniChess;
-  const N = E.N;
-  const FILES = 'abcde';
-  const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟\uFE0E' };
-  const LETTER = { k: 'K', q: 'D', r: 'T', b: 'L', n: 'S', p: '' };
+  const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟\uFE0E', a: '♝', c: '♜' };
   const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
+  const POLL_MS = 3000;
 
   const CFG = window.MINICHESS_CONFIG || {};
   const sb = (window.supabase && CFG.url && CFG.key)
@@ -278,41 +321,72 @@
 
   const $ = (id) => document.getElementById(id);
   const boardEl = $('board');
-  const statusEl = $('status');
-  const movesEl = $('moves');
 
-  let st;            // aktueller Zustand
-  let hist;          // Verlauf für "Zug zurück" (nur offline)
-  let selected = null;
+  let st;            // aktueller Zustand (Engine-Format)
+  let hist = [];     // Verlauf für "Zug zurück" (nur offline)
+  let selected = null; // {r,c} oder {drop:'n'}
   let thinking = false;
   let aiTimer = null;
-  let online = null; // { code, token, color, status, sending, updatedAt, channel, poll }
+  let mySide = 'w';  // Farbe des Menschen gegen den Computer
+  let online = null; // { code, token, color, status, sending, version, channel, poll }
 
+  const variantId = () => $('variant').value;
+  const VR = () => E.VARIANTS[st ? st.v : variantId()];
   const isOnline = () => $('opponent').value === 'online';
   const level = () => (isOnline() ? -1 : parseInt($('opponent').value, 10));
   const vsAI = () => level() > 0;
-  const humanColor = () => (vsAI() ? $('side').value : (isOnline() && online ? online.color : null));
-  const aiColor = () => (vsAI() ? E.opponent($('side').value) : null);
-  const flipped = () => (vsAI() ? $('side').value === 'b' : (isOnline() && online ? online.color === 'b' : false));
+  const humanColor = () => (vsAI() ? mySide : (isOnline() && online ? online.color : null));
+  const aiColor = () => (vsAI() ? E.OPP(mySide) : null);
+  const flipped = () => (vsAI() ? mySide === 'b' : (isOnline() && online ? online.color === 'b' : false));
+  const colorName = (c) => (c === 'w' ? 'Weiß' : 'Schwarz');
 
-  /* ---------- lokaler Spielzustand ---------- */
+  /* ---------- Varianten-Auswahl ---------- */
 
-  function freshState() {
-    const board = E.initialBoard();
-    return {
-      board, turn: 'w', halfmove: 0, over: null, last: null,
-      moves: [], seen: { [E.positionKey(board, 'w')]: 1 }
-    };
+  (function buildVariantSelect() {
+    const groups = {};
+    Object.keys(E.VARIANTS).forEach((id) => {
+      const v = E.VARIANTS[id];
+      (groups[v.group] = groups[v.group] || []).push(v);
+    });
+    const order = ['Klassisch', 'Andere Bretter', 'Neue Siegbedingungen', 'Verrückte Regeln'];
+    order.forEach((g) => {
+      if (!groups[g]) return;
+      const og = document.createElement('optgroup');
+      og.label = g;
+      groups[g].forEach((v) => {
+        const o = document.createElement('option');
+        o.value = v.id;
+        o.textContent = v.name;
+        og.appendChild(o);
+      });
+      $('variant').appendChild(og);
+    });
+    $('variant').value = 'mini5';
+  })();
+
+  function showVariantInfo(id) {
+    const v = E.VARIANTS[id];
+    $('vdesc').textContent = v.desc;
+    $('rulesVariant').innerHTML = '';
+    const b = document.createElement('strong');
+    b.textContent = v.name + ': ';
+    $('rulesVariant').appendChild(b);
+    $('rulesVariant').appendChild(document.createTextNode(v.desc));
   }
+
+  /* ---------- Spielzustand ---------- */
 
   function newGame() {
     clearTimeout(aiTimer);
     thinking = false;
     if (online) leaveRoom();
-    st = freshState();
+    st = E.newGame(variantId(), Math.random);
     hist = [];
     selected = null;
+    const sv = $('side').value;
+    mySide = sv === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : sv;
     setOnlineMsg('');
+    showVariantInfo(variantId());
     updateControls();
     render();
     maybeAI();
@@ -323,71 +397,47 @@
     $('lobby').hidden = !!online;
     $('roomInfo').hidden = !online;
     $('side').disabled = !!online || level() === 0;
+    $('variant').disabled = !!online;
     $('undo').hidden = isOnline();
     $('resignBtn').disabled = !online || online.status !== 'active';
   }
 
-  function sqName(r, c) { return FILES[c] + (N - r); }
-
-  function snapshot() { return JSON.parse(JSON.stringify(st)); }
-
-  function play(m) {
-    hist.push(snapshot());
-    const piece = st.board[m.fr][m.fc];
-    const cap = !!st.board[m.tr][m.tc];
-    const promo = E.isPromotion(st.board, m);
-    const nb = E.applyMove(st.board, m);
-    const next = E.opponent(st.turn);
-    st.halfmove = (piece[1] === 'p' || cap) ? 0 : st.halfmove + 1;
-    st.board = nb;
-    st.last = m;
-    const key = E.positionKey(nb, next);
-    st.seen[key] = (st.seen[key] || 0) + 1;
-
-    const legal = E.legalMoves(nb, next);
-    const check = E.inCheck(nb, next);
-    let text = LETTER[piece[1]] + sqName(m.fr, m.fc) + (cap ? 'x' : '–') + sqName(m.tr, m.tc);
-    if (promo) text += '=D';
-    if (check) text += legal.length ? '+' : '#';
-    st.moves.push(text);
-    st.turn = next;
-
-    if (!legal.length) {
-      st.over = check
-        ? { type: 'mate', winner: E.opponent(next) }
-        : { type: 'draw', why: 'Patt' };
-    } else if (st.seen[key] >= 3) {
-      st.over = { type: 'draw', why: 'dreifache Stellungswiederholung' };
-    } else if (E.insufficientMaterial(nb)) {
-      st.over = { type: 'draw', why: 'zu wenig Material' };
-    } else if (st.halfmove >= 100) {
-      st.over = { type: 'draw', why: '50-Züge-Regel' };
-    }
+  function doMove(m) {
+    hist.push(st);
+    st = E.play(st, m);
+    selected = null;
   }
 
   function canMoveNow() {
     if (!st || st.over || thinking) return false;
-    if (isOnline()) {
-      return !!online && online.status === 'active' && !online.sending && st.turn === online.color;
-    }
+    if (isOnline()) return !!online && online.status === 'active' && !online.sending && st.turn === online.color;
     if (vsAI()) return st.turn === humanColor();
     return true;
   }
 
+  function selectedMoves() {
+    if (!selected || !canMoveNow()) return [];
+    const all = E.legalMoves(st);
+    if (selected.drop) return all.filter((m) => m.drop === selected.drop);
+    return all.filter((m) => !m.drop && m.fr === selected.r && m.fc === selected.c);
+  }
+
+  // Welche Felder passen zu einem Klick? (Rochade: Königs-Zielfeld oder eigener Turm)
+  function matchMoves(moves, r, c) {
+    return moves.filter((m) => (m.tr === r && m.tc === c) || (m.castle && m.fr === r && m.rc === c));
+  }
+
   function onSquare(r, c) {
     if (!canMoveNow()) return;
-    const p = st.board[r][c];
-    if (selected) {
-      const mv = E.legalMoves(st.board, st.turn)
-        .find((m) => m.fr === selected.r && m.fc === selected.c && m.tr === r && m.tc === c);
-      if (mv) {
-        selected = null;
-        play(mv);
-        render();
-        if (isOnline()) sendMove(mv); else maybeAI();
-        return;
-      }
+    const moves = selectedMoves();
+    const hit = matchMoves(moves, r, c);
+    if (hit.length) {
+      const promos = hit.filter((m) => m.promo);
+      if (promos.length > 1) { askPromotion(promos); return; }
+      commit(hit[0]);
+      return;
     }
+    const p = st.board[r][c];
     if (p && p[0] === st.turn) {
       selected = (selected && selected.r === r && selected.c === c) ? null : { r, c };
     } else {
@@ -396,14 +446,42 @@
     render();
   }
 
+  function commit(m) {
+    if (isOnline()) {
+      const before = st;
+      st = E.play(st, m);
+      selected = null;
+      render();
+      sendMove(m, before);
+    } else {
+      doMove(m);
+      render();
+      maybeAI();
+    }
+  }
+
+  function askPromotion(list) {
+    const box = $('promoOpts');
+    box.innerHTML = '';
+    list.forEach((m) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = GLYPH[m.promo];
+      b.setAttribute('aria-label', 'Umwandeln: ' + m.promo);
+      b.addEventListener('click', () => { $('promo').hidden = true; commit(m); });
+      box.appendChild(b);
+    });
+    $('promo').hidden = false;
+  }
+
   function maybeAI() {
     if (st.over || !vsAI() || st.turn !== aiColor()) return;
     thinking = true;
     render();
     aiTimer = setTimeout(() => {
-      const m = E.chooseMove(st.board, st.turn, level());
+      const m = E.chooseMove(st, level());
       thinking = false;
-      if (m) play(m);
+      if (m) doMove(m);
       render();
     }, 350);
   }
@@ -419,7 +497,7 @@
     maybeAI();
   }
 
-  /* ---------- Online-Modus (Supabase) ---------- */
+  /* ---------- Online-Modus (Supabase Edge Function) ---------- */
 
   function setOnlineMsg(text, isError) {
     const el = $('onlineMsg');
@@ -429,7 +507,7 @@
 
   function sessionKey(code) { return 'minichess.session.' + code; }
   function saveSession(code, data) {
-    try { localStorage.setItem(sessionKey(code), JSON.stringify({ token: data.token, color: data.color })); } catch (e) { /* ignorieren */ }
+    try { localStorage.setItem(sessionKey(code), JSON.stringify({ token: data.token, color: data.color, variant: data.variant })); } catch (e) { /* ignorieren */ }
   }
   function loadSession(code) {
     try { return JSON.parse(localStorage.getItem(sessionKey(code))); } catch (e) { return null; }
@@ -442,57 +520,90 @@
     } catch (e) { /* ignorieren */ }
   }
 
-  function requireClient() {
-    if (sb) return true;
-    setOnlineMsg('Der Online-Modus ist gerade nicht verfügbar (Supabase konnte nicht geladen werden).', true);
+  function requireConfig() {
+    if (CFG.url && CFG.key) return true;
+    setOnlineMsg('Der Online-Modus ist gerade nicht verfügbar (keine Konfiguration).', true);
     return false;
   }
 
+  async function api(body) {
+    let res;
+    try {
+      res = await fetch(CFG.url + '/functions/v1/chess', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: CFG.key },
+        body: JSON.stringify(body)
+      });
+    } catch (e) {
+      return { error: 'Keine Verbindung zum Server.' };
+    }
+    let json = null;
+    try { json = await res.json(); } catch (e) { /* ignorieren */ }
+    if (!res.ok || !json || json.error) return { error: (json && json.error) || 'Serverfehler (' + res.status + ')' };
+    return { data: json };
+  }
+
+  async function fetchRow(code) {
+    const res = await fetch(CFG.url + '/rest/v1/games?select=code,variant,state,status,result,result_reason,version&code=eq.' + encodeURIComponent(code), {
+      headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const rows = await res.json();
+    return rows[0] || null;
+  }
+
   async function createRoom() {
-    if (!requireClient() || online) return;
+    if (!requireConfig() || online) return;
     setOnlineMsg('Erstelle Spiel …');
-    const { data, error } = await sb.rpc('create_game', { p_color: $('side').value });
-    if (error) { setOnlineMsg('Spiel konnte nicht erstellt werden: ' + error.message, true); return; }
+    const { data, error } = await api({ action: 'create', variant: variantId(), color: $('side').value });
+    if (error) { setOnlineMsg('Spiel konnte nicht erstellt werden: ' + error, true); return; }
     saveSession(data.code, data);
-    connect(data.code, data.token, data.color);
+    connect(data.code, data.token, data.color, data.variant);
   }
 
   async function joinRoom(rawCode) {
-    if (!requireClient() || online) return;
+    if (!requireConfig() || online) return;
     const code = String(rawCode || '').trim().toUpperCase();
     if (!CODE_RE.test(code)) { setOnlineMsg('Bitte einen gültigen 5-stelligen Code eingeben.', true); return; }
     const saved = loadSession(code);
-    if (saved && saved.token && saved.color) { connect(code, saved.token, saved.color); return; }
+    if (saved && saved.token && saved.color) { connect(code, saved.token, saved.color, saved.variant); return; }
     setOnlineMsg('Trete Spiel bei …');
-    const { data, error } = await sb.rpc('join_game', { p_code: code });
-    if (error) { setOnlineMsg(error.message, true); return; }
+    const { data, error } = await api({ action: 'join', code });
+    if (error) { setOnlineMsg(error, true); return; }
     saveSession(code, data);
-    connect(data.code, data.token, data.color);
+    connect(data.code, data.token, data.color, data.variant);
   }
 
-  function connect(code, token, color) {
-    online = { code, token, color, status: 'waiting', sending: false, updatedAt: null, channel: null, poll: null };
+  function connect(code, token, color, variant) {
+    if (variant && E.VARIANTS[variant]) {
+      $('variant').value = variant;
+      st = E.newGame(variant, Math.random);
+      showVariantInfo(variant);
+    }
+    online = { code, token, color, status: 'waiting', sending: false, version: -1, channel: null, poll: null };
     $('roomCode').textContent = code;
     $('side').value = color;
     setUrlRoom(code);
     setOnlineMsg('');
     updateControls();
 
-    online.channel = sb.channel('minichess-' + code)
-      .on('postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'games', filter: 'code=eq.' + code },
-        (payload) => applyRemote(payload.new))
-      .subscribe((status) => { if (status === 'SUBSCRIBED') refresh(); });
-
-    // Sicherheitsnetz, falls die Echtzeit-Verbindung ausfällt
-    online.poll = setInterval(refresh, 3000);
+    if (sb) {
+      try {
+        online.channel = sb.channel('chess-' + code)
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: 'code=eq.' + code },
+            (payload) => applyRemote(payload.new))
+          .subscribe();
+      } catch (e) { online.channel = null; }
+    }
+    online.poll = setInterval(refresh, POLL_MS);
+    render();
     refresh();
   }
 
   function leaveRoom() {
     if (!online) return;
     clearInterval(online.poll);
-    if (online.channel) sb.removeChannel(online.channel);
+    if (online.channel && sb) { try { sb.removeChannel(online.channel); } catch (e) { /* ignorieren */ } }
     online = null;
     setUrlRoom(null);
     updateControls();
@@ -501,80 +612,52 @@
   async function refresh() {
     if (!online || online.sending) return;
     const code = online.code;
-    const { data, error } = await sb.from('games').select('*').eq('code', code).maybeSingle();
+    let row;
+    try { row = await fetchRow(code); } catch (e) { if (online && online.code === code) setOnlineMsg('Verbindungsproblem – neuer Versuch …', true); return; }
     if (!online || online.code !== code) return;
-    if (error) { setOnlineMsg('Verbindungsproblem: ' + error.message, true); return; }
-    if (!data) {
+    if (!row) {
       setOnlineMsg('Dieses Spiel gibt es nicht mehr.', true);
       leaveRoom();
-      st = freshState();
+      st = E.newGame(variantId(), Math.random);
       render();
       return;
     }
-    applyRemote(data);
+    if ($('onlineMsg').classList.contains('err')) setOnlineMsg('');
+    applyRemote(row);
   }
 
   function applyRemote(row) {
     if (!online || !row || online.sending) return;
-    if (row.updated_at === online.updatedAt) return;
-    online.updatedAt = row.updated_at;
+    if (typeof row.version === 'number' && row.version === online.version) return;
+    online.version = row.version;
     online.status = row.status;
-    const lm = row.last_move;
-    st = {
-      board: row.board,
-      turn: row.turn,
-      halfmove: row.halfmove,
-      over: null,
-      last: lm ? { fr: lm.fr, fc: lm.fc, tr: lm.tr, tc: lm.tc } : null,
-      moves: row.moves || [],
-      seen: row.positions || {}
-    };
-    if (row.status === 'finished') {
-      if (row.result === 'draw') st.over = { type: 'draw', why: row.result_reason || 'Remis' };
-      else if (row.result_reason === 'Aufgabe') st.over = { type: 'resign', winner: row.result };
-      else st.over = { type: 'mate', winner: row.result };
-      clearInterval(online.poll);
-    }
+    if (row.state) st = E.normalize(row.state);
+    if (row.status === 'finished') clearInterval(online.poll);
     selected = null;
     updateControls();
     render();
   }
 
-  async function sendMove(m) {
+  async function sendMove(m, before) {
     online.sending = true;
     setOnlineMsg('');
-    const over = st.over;
-    let status = 'active', result = null, reason = null;
-    if (over) {
-      status = 'finished';
-      if (over.type === 'mate') { result = over.winner; reason = 'Matt'; }
-      else { result = 'draw'; reason = over.why; }
-    }
-    const { error } = await sb.rpc('make_move', {
-      p_code: online.code,
-      p_token: online.token,
-      p_board: st.board,
-      p_fr: m.fr, p_fc: m.fc, p_tr: m.tr, p_tc: m.tc,
-      p_text: st.moves[st.moves.length - 1],
-      p_status: status,
-      p_result: result,
-      p_reason: reason,
-      p_halfmove: st.halfmove,
-      p_positions: st.seen
-    });
+    const move = { fr: m.fr, fc: m.fc, tr: m.tr, tc: m.tc };
+    ['promo', 'drop', 'castle'].forEach((k) => { if (m[k]) move[k] = m[k]; });
+    const { error } = await api({ action: 'move', code: online.code, token: online.token, move });
     if (!online) return;
     online.sending = false;
-    if (error) setOnlineMsg('Zug wurde abgelehnt: ' + error.message, true);
-    online.updatedAt = null;   // Serverstand in jedem Fall neu laden
+    if (error) { st = before; setOnlineMsg('Zug wurde abgelehnt: ' + error, true); }
+    online.version = -1;   // Serverstand in jedem Fall neu laden
+    render();
     await refresh();
   }
 
   async function resign() {
     if (!online || online.status !== 'active') return;
     if (!window.confirm('Willst du wirklich aufgeben?')) return;
-    const { error } = await sb.rpc('resign_game', { p_code: online.code, p_token: online.token });
-    if (error) { setOnlineMsg('Aufgeben fehlgeschlagen: ' + error.message, true); return; }
-    online.updatedAt = null;
+    const { error } = await api({ action: 'resign', code: online.code, token: online.token });
+    if (error) { setOnlineMsg('Aufgeben fehlgeschlagen: ' + error, true); return; }
+    online.version = -1;
     await refresh();
   }
 
@@ -594,23 +677,9 @@
 
   /* ---------- Anzeige ---------- */
 
-  function colorName(c) { return c === 'w' ? 'Weiß' : 'Schwarz'; }
-
   function statusText() {
     if (isOnline() && !online) return 'Erstelle ein Spiel oder tritt mit einem Code bei.';
-    if (st.over) {
-      const o = st.over;
-      if (o.type === 'draw') return `Remis (${o.why}).`;
-      const mine = humanColor();
-      if (o.type === 'resign') {
-        if (!mine) return `Aufgabe – ${colorName(o.winner)} gewinnt.`;
-        return o.winner === mine ? 'Dein Gegner hat aufgegeben – du hast gewonnen! 🎉' : 'Du hast aufgegeben.';
-      }
-      if (level() === 0) return `Schachmatt – ${colorName(o.winner)} gewinnt.`;
-      if (isOnline()) return o.winner === mine ? 'Schachmatt – du hast gewonnen! 🎉' : 'Schachmatt – du hast verloren.';
-      return o.winner === mine ? 'Schachmatt – du hast gewonnen! 🎉' : 'Schachmatt – der Computer gewinnt.';
-    }
-    const chk = E.inCheck(st.board, st.turn) ? ' – Schach!' : '';
+    const chk = E.inCheck(st, st.turn) ? ' – Schach!' : '';
     if (isOnline()) {
       if (online.status === 'waiting') return `Warte auf Mitspieler … Du spielst ${colorName(online.color)}.`;
       if (online.sending) return 'Zug wird gesendet …';
@@ -623,7 +692,7 @@
     return `Du bist am Zug${chk}`;
   }
 
-  // Ergebnisfeld am Spielende: Schachmatt / Patt / Remis / Aufgabe
+  // Ergebnisfeld am Spielende
   function resultInfo() {
     const o = st.over;
     if (!o) return null;
@@ -634,14 +703,13 @@
         ? { tone: 'win', sub: 'Du hast gewonnen 🎉' }
         : { tone: 'loss', sub: vsAI() ? 'Der Computer gewinnt' : 'Du hast verloren' };
     };
-    if (o.type === 'mate') return Object.assign({ title: 'Schachmatt', en: 'Checkmate' }, outcome(o.winner));
-    if (o.type === 'resign') {
+    if (o.winner) {
       const r = outcome(o.winner);
-      if (mine) r.sub = o.winner === mine ? 'Dein Gegner hat aufgegeben' : 'Du hast aufgegeben';
-      return Object.assign({ title: 'Aufgabe', en: 'Resignation' }, r);
+      if (o.kind === 'resign' && mine) r.sub = o.winner === mine ? 'Dein Gegner hat aufgegeben' : 'Du hast aufgegeben';
+      return Object.assign({ title: o.title, en: o.en }, r);
     }
-    if (o.why === 'Patt') return { title: 'Patt', en: 'Stalemate', tone: '', sub: 'Remis – unentschieden' };
-    return { title: 'Remis', en: 'Draw', tone: '', sub: o.why || 'Unentschieden' };
+    if (o.kind === 'stalemate') return { title: o.title, en: o.en, tone: '', sub: 'Remis – unentschieden' };
+    return { title: o.title, en: o.en, tone: '', sub: o.why || 'Unentschieden' };
   }
 
   function renderResult() {
@@ -655,23 +723,75 @@
     $('resultSub').textContent = info.sub;
   }
 
+  function pieceEl(p) {
+    const span = document.createElement('span');
+    span.className = 'piece ' + p[0] + ((p[1] === 'a' || p[1] === 'c') ? ' x' : '');
+    span.textContent = GLYPH[p[1]];
+    return span;
+  }
+
+  function renderPocket(el, color) {
+    const Vr = VR();
+    if (!Vr.pockets) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = '';
+    const lbl = document.createElement('span');
+    lbl.className = 'lbl';
+    lbl.textContent = 'Tasche ' + colorName(color);
+    el.appendChild(lbl);
+    let any = false;
+    const mineTurn = color === st.turn && canMoveNow();
+    E.POCKET_TYPES.forEach((t) => {
+      const n = (st.pockets[color][t]) || 0;
+      if (!n) return;
+      any = true;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = (selected && selected.drop === t && color === st.turn) ? 'sel' : '';
+      b.disabled = !mineTurn;
+      b.setAttribute('aria-label', 'Einsetzen: ' + t);
+      b.appendChild(pieceEl(color + t));
+      const sm = document.createElement('small');
+      sm.textContent = '×' + n;
+      b.appendChild(sm);
+      b.addEventListener('click', () => {
+        selected = (selected && selected.drop === t) ? null : { drop: t };
+        render();
+      });
+      el.appendChild(b);
+    });
+    if (!any) {
+      const e = document.createElement('span');
+      e.className = 'empty';
+      e.textContent = 'leer';
+      el.appendChild(e);
+    }
+  }
+
   function render() {
+    const Vr = VR();
+    const W = Vr.w, H = Vr.h;
     renderResult();
     const flip = flipped();
+    $('boardwrap').style.setProperty('--cols', W);
+    $('boardwrap').style.setProperty('--rows', H);
+    boardEl.style.setProperty('--cols', W);
+    boardEl.style.setProperty('--rows', H);
     boardEl.innerHTML = '';
-    const targets = (selected && canMoveNow())
-      ? E.legalMoves(st.board, st.turn).filter((m) => m.fr === selected.r && m.fc === selected.c)
-      : [];
+
+    const moves = selectedMoves();
+    const targets = new Map();
+    moves.forEach((m) => {
+      targets.set(m.tr + ',' + m.tc, true);
+      if (m.castle) targets.set(m.fr + ',' + m.rc, true);
+    });
     let checkSq = null;
-    if (E.inCheck(st.board, st.turn)) {
-      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-        if (st.board[r][c] === st.turn + 'k') checkSq = { r, c };
-      }
-    }
-    for (let i = 0; i < N; i++) {
-      for (let j = 0; j < N; j++) {
-        const r = flip ? N - 1 - i : i;
-        const c = flip ? N - 1 - j : j;
+    if (E.inCheck(st, st.turn)) { const kp = E.kingPos(st, st.turn); if (kp) checkSq = { r: kp[0], c: kp[1] }; }
+
+    for (let i = 0; i < H; i++) {
+      for (let j = 0; j < W; j++) {
+        const r = flip ? H - 1 - i : i;
+        const c = flip ? W - 1 - j : j;
         const p = st.board[r][c];
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -679,35 +799,41 @@
         if (st.last && ((st.last.fr === r && st.last.fc === c) || (st.last.tr === r && st.last.tc === c))) btn.classList.add('last');
         if (selected && selected.r === r && selected.c === c) btn.classList.add('sel');
         if (checkSq && checkSq.r === r && checkSq.c === c) btn.classList.add('check');
-        const t = targets.find((m) => m.tr === r && m.tc === c);
-        if (t) { btn.classList.add('target'); if (p) btn.classList.add('cap'); }
-        btn.setAttribute('aria-label', sqName(r, c) + (p ? ' ' + p : ''));
-        if (p) {
-          const span = document.createElement('span');
-          span.className = 'piece ' + p[0];
-          span.textContent = GLYPH[p[1]];
-          btn.appendChild(span);
-        }
+        if (targets.has(r + ',' + c)) { btn.classList.add('target'); if (p) btn.classList.add('cap'); }
+        btn.setAttribute('aria-label', E.sqName(Vr, r, c) + (p ? ' ' + p : ''));
+        if (p) btn.appendChild(pieceEl(p));
         btn.addEventListener('click', () => onSquare(r, c));
         boardEl.appendChild(btn);
       }
     }
     $('ranks').innerHTML = '';
     $('files').innerHTML = '';
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < H; i++) {
       const rr = document.createElement('div');
-      rr.textContent = flip ? i + 1 : N - i;
+      rr.textContent = flip ? i + 1 : H - i;
       $('ranks').appendChild(rr);
+    }
+    for (let j = 0; j < W; j++) {
       const ff = document.createElement('div');
-      ff.textContent = FILES[flip ? N - 1 - i : i];
+      ff.textContent = String.fromCharCode(97 + (flip ? W - 1 - j : j));
       $('files').appendChild(ff);
     }
-    statusEl.textContent = st.over ? 'Spiel beendet.' : statusText();
-    movesEl.innerHTML = '';
+
+    const topColor = flip ? 'w' : 'b';
+    renderPocket($('pocketTop'), topColor);
+    renderPocket($('pocketBottom'), E.OPP(topColor));
+
+    $('status').textContent = st.over ? 'Spiel beendet.' : statusText();
+    $('extra').textContent = Vr.threecheck
+      ? `Schachs: Weiß ${st.checks.w}/3 · Schwarz ${st.checks.b}/3`
+      : (Vr.racing ? 'Ziel: König auf die oberste Reihe. Schach ist verboten.' : '');
+
+    const list = $('moves');
+    list.innerHTML = '';
     for (let i = 0; i < st.moves.length; i += 2) {
       const li = document.createElement('li');
       li.textContent = st.moves[i] + (st.moves[i + 1] ? '   ' + st.moves[i + 1] : '');
-      movesEl.appendChild(li);
+      list.appendChild(li);
     }
     $('undo').disabled = !hist.length || thinking;
     $('resignBtn').disabled = !online || online.status !== 'active';
@@ -715,18 +841,23 @@
 
   /* ---------- Ereignisse ---------- */
 
-  $('newgame').addEventListener('click', () => {
-    if (online && online.status === 'active' && !window.confirm('Das laufende Online-Spiel verlassen?')) return;
+  function confirmLeave() {
+    return !(online && online.status === 'active') || window.confirm('Das laufende Online-Spiel verlassen?');
+  }
+  $('newgame').addEventListener('click', () => { if (confirmLeave()) newGame(); });
+  $('undo').addEventListener('click', undo);
+  $('variant').addEventListener('change', () => {
+    if (!confirmLeave()) { if (online) $('variant').value = online.variant || st.v; return; }
     newGame();
   });
-  $('undo').addEventListener('click', undo);
-  $('opponent').addEventListener('change', newGame);
+  $('opponent').addEventListener('change', () => { if (confirmLeave()) newGame(); });
   $('side').addEventListener('change', () => { if (!isOnline()) newGame(); });
   $('createBtn').addEventListener('click', createRoom);
   $('joinBtn').addEventListener('click', () => joinRoom($('codeInput').value));
   $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom($('codeInput').value); });
   $('copyBtn').addEventListener('click', copyLink);
   $('resignBtn').addEventListener('click', resign);
+  $('promo').addEventListener('click', (e) => { if (e.target === $('promo')) $('promo').hidden = true; });
 
   // Start; ein Link mit ?room=CODE führt direkt in ein Online-Spiel
   const startRoom = (new URLSearchParams(location.search).get('room') || '').trim().toUpperCase();
